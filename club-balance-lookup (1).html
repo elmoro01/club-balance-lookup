@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Club balance lookup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root{
+    --ink:#221A33;
+    --purple-deep:#3B0A5C;
+    --purple-mid:#6C3FA6;
+    --purple-pale:#EFE6F7;
+    --paper:#FBF7EF;
+    --paper-line:#DED2B8;
+    --paper-dark:#F1E9D8;
+    --brass:#A9812E;
+    --brass-pale:#F1E4C4;
+    --muted:#7A7186;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:var(--purple-deep);
+    background-image:radial-gradient(circle at 20% 10%, #4A1373 0%, #3B0A5C 55%, #2C0745 100%);
+    font-family:'IBM Plex Sans', sans-serif;
+    color:var(--ink);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:48px 20px;
+  }
+  .book{
+    width:100%;
+    max-width:460px;
+  }
+  .cover{
+    background:var(--paper);
+    border-radius:6px;
+    padding:44px 36px 36px;
+    box-shadow:0 30px 60px rgba(0,0,0,0.35), 0 2px 0 rgba(255,255,255,0.4) inset;
+    position:relative;
+    overflow:hidden;
+  }
+  .cover::before{
+    content:"";
+    position:absolute;
+    left:22px; top:0; bottom:0;
+    width:2px;
+    background:repeating-linear-gradient(180deg, var(--paper-line) 0 6px, transparent 6px 12px);
+    opacity:0.6;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--purple-mid);
+    margin:0 0 6px 0;
+    padding-left:20px;
+  }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size:30px;
+    line-height:1.15;
+    margin:0 0 6px 0;
+    padding-left:20px;
+    color:var(--purple-deep);
+  }
+  .sub{
+    font-size:13.5px;
+    color:var(--muted);
+    margin:0 0 30px 0;
+    padding-left:20px;
+    line-height:1.5;
+  }
+  .field{
+    padding-left:20px;
+  }
+  label{
+    display:block;
+    font-size:12px;
+    font-weight:500;
+    color:var(--purple-deep);
+    margin-bottom:8px;
+    letter-spacing:0.02em;
+  }
+  input[type="text"]{
+    width:100%;
+    height:44px;
+    border:1.5px solid var(--paper-line);
+    background:#fff;
+    border-radius:4px;
+    padding:0 14px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:14px;
+    color:var(--ink);
+    outline:none;
+    transition:border-color 0.15s ease;
+  }
+  input[type="text"]:focus{
+    border-color:var(--purple-mid);
+  }
+  button{
+    width:100%;
+    height:46px;
+    margin-top:16px;
+    margin-left:0;
+    background:var(--purple-deep);
+    color:#fff;
+    border:none;
+    border-radius:4px;
+    font-family:'IBM Plex Sans', sans-serif;
+    font-weight:500;
+    font-size:14px;
+    letter-spacing:0.02em;
+    cursor:pointer;
+    transition:background 0.15s ease, transform 0.1s ease;
+  }
+  button:hover{ background:#4E1077; }
+  button:active{ transform:scale(0.99); }
+  button:disabled{ background:#B9A9C9; cursor:default; }
+  .field{ margin-top:4px; }
+  .status{
+    padding-left:20px;
+    margin-top:14px;
+    font-size:12.5px;
+    color:var(--muted);
+    min-height:16px;
+  }
+  .status.error{ color:#9C3B2E; }
+
+  .results{
+    margin-top:28px;
+    padding-left:20px;
+    display:none;
+  }
+  .results.show{ display:block; }
+
+  .stamp-row{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    margin-bottom:22px;
+    opacity:0;
+    transform:translateY(4px);
+    animation:riseIn 0.4s ease forwards;
+  }
+  @keyframes riseIn{
+    to{ opacity:1; transform:translateY(0); }
+  }
+  .stamp{
+    width:46px; height:46px;
+    border-radius:50%;
+    border:2px solid var(--brass);
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+    transform:rotate(-8deg);
+    animation:stampIn 0.35s cubic-bezier(.2,1.4,.4,1) 0.15s backwards;
+  }
+  @keyframes stampIn{
+    from{ transform:rotate(-8deg) scale(1.6); opacity:0; }
+    to{ transform:rotate(-8deg) scale(1); opacity:1; }
+  }
+  .stamp i{ color:var(--brass); font-size:20px; }
+  .verified-text{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--brass);
+  }
+  .verified-name{
+    font-family:'Fraunces', serif;
+    font-size:17px;
+    color:var(--purple-deep);
+    margin-top:2px;
+  }
+
+  .entry{
+    border-top:1px dashed var(--paper-line);
+    padding:16px 0;
+  }
+  .entry:last-child{ padding-bottom:4px; }
+  .entry-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+  }
+  .club-name{
+    font-family:'Fraunces', serif;
+    font-size:17px;
+    color:var(--ink);
+  }
+  .balance{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:18px;
+    font-weight:500;
+    color:var(--purple-deep);
+    white-space:nowrap;
+  }
+  .entry-meta{
+    font-size:11.5px;
+    color:var(--muted);
+    margin-top:4px;
+  }
+
+  .empty{
+    padding-left:20px;
+    margin-top:24px;
+    font-size:13.5px;
+    color:var(--muted);
+    display:none;
+  }
+  .empty.show{ display:block; }
+
+  .footnote{
+    text-align:center;
+    margin-top:18px;
+    font-size:11.5px;
+    color:rgba(255,255,255,0.55);
+  }
+</style>
+</head>
+<body>
+
+<div class="book">
+  <div class="cover">
+    <p class="eyebrow">Student organization finance</p>
+    <h1>Club balance lookup</h1>
+    <p class="sub">Enter your NYU Langone email or Kerberos ID to see the balance for every club you lead.</p>
+
+    <div class="field">
+      <label for="lookup-input">Email or Kerberos ID</label>
+      <input type="text" id="lookup-input" placeholder="you@nyulangone.org or ab1234" autocomplete="off">
+      <button id="lookup-btn">Look up my balance</button>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="results" id="results"></div>
+    <div class="empty" id="empty">No clubs found for that email or ID. Double check what you entered, or reach out to your Student Affairs contact if this seems wrong.</div>
+  </div>
+  <p class="footnote">Data updates whenever the source spreadsheet is edited.</p>
+</div>
+
+<script>
+  // ---- CONFIGURE THIS ----
+  // Paste your Google Sheet's "Publish to web" CSV link here.
+  // File > Share > Publish to web > select the sheet/tab > CSV > Publish.
+  const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSsvT1hAdiugz93XG6HgVArIe1fWR3FRv9Wsc_AT9Q5JXcRrlhyuGYPN-jVMApUhgyiIr0dygY6jx3P/pub?gid=0&single=true&output=csv";
+
+  // Fallback sample data so the tool is viewable before you connect a real sheet.
+  const SAMPLE_CSV = `Club Name,Leader Name,Kerberos ID,Email,Balance
+Anesthesiology Interest Group,Odessa Elmore,elmoro01,Odessa.Elmore@nyulangone.org,600
+Food & Wine Society,Odessa Elmore,elmoro01,Odessa.Elmore@nyulangone.org,250
+Sports Club,Odessa Elmore,elmoro01,Odessa.Elmore@nyulangone.org,125`;
+
+  const input = document.getElementById('lookup-input');
+  const btn = document.getElementById('lookup-btn');
+  const statusEl = document.getElementById('status');
+  const resultsEl = document.getElementById('results');
+  const emptyEl = document.getElementById('empty');
+
+  let rows = null;
+
+  function money(v){
+    const n = parseFloat(String(v).replace(/[^0-9.-]/g, ''));
+    if(isNaN(n)) return v;
+    return n.toLocaleString('en-US', { style:'currency', currency:'USD' });
+  }
+
+  function parseCsv(text){
+    const parsed = Papa.parse(text, { header:true, skipEmptyLines:true });
+    return parsed.data.map(r => ({
+      club: (r['Club Name'] || '').trim(),
+      leader: (r['Leader Name'] || '').trim(),
+      id: (r['Kerberos ID'] || '').trim(),
+      email: (r['Email'] || '').trim().toLowerCase(),
+      balance: (r['Balance'] || '').trim()
+    })).filter(r => r.club);
+  }
+
+  async function loadData(){
+    statusEl.textContent = 'Loading data…';
+    const usingSample = !SHEET_CSV_URL || SHEET_CSV_URL.indexOf('PASTE_YOUR') === 0;
+    try{
+      if(usingSample){
+        rows = parseCsv(SAMPLE_CSV);
+        statusEl.textContent = 'Showing sample data — connect your Google Sheet to go live.';
+      } else {
+        const res = await fetch(SHEET_CSV_URL);
+        if(!res.ok) throw new Error('bad response');
+        const text = await res.text();
+        rows = parseCsv(text);
+        statusEl.textContent = '';
+      }
+    } catch(err){
+      rows = parseCsv(SAMPLE_CSV);
+      statusEl.textContent = 'Could not reach the live sheet — showing sample data.';
+      statusEl.classList.add('error');
+    }
+  }
+
+  function initials(name){
+    return name.split(' ').filter(Boolean).map(p => p[0]).join('').slice(0,2).toUpperCase();
+  }
+
+  function render(matches, queriedName){
+    resultsEl.innerHTML = '';
+    emptyEl.classList.remove('show');
+    resultsEl.classList.remove('show');
+
+    if(!matches.length){
+      emptyEl.classList.add('show');
+      return;
+    }
+
+    const stampRow = document.createElement('div');
+    stampRow.className = 'stamp-row';
+    stampRow.innerHTML = `
+      <div class="stamp"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg></div>
+      <div>
+        <div class="verified-text">Verified</div>
+        <div class="verified-name">${matches[0].leader}</div>
+      </div>`;
+    resultsEl.appendChild(stampRow);
+
+    matches.forEach((m, i) => {
+      const entry = document.createElement('div');
+      entry.className = 'entry';
+      entry.innerHTML = `
+        <div class="entry-top">
+          <div class="club-name">${m.club}</div>
+          <div class="balance">${money(m.balance)}</div>
+        </div>`;
+      resultsEl.appendChild(entry);
+    });
+
+    resultsEl.classList.add('show');
+  }
+
+  async function handleLookup(){
+    const q = input.value.trim().toLowerCase();
+    if(!q) return;
+    btn.disabled = true;
+    statusEl.classList.remove('error');
+    if(!rows) await loadData();
+
+    const matches = rows.filter(r => r.email === q || r.id.toLowerCase() === q);
+    render(matches);
+    btn.disabled = false;
+  }
+
+  btn.addEventListener('click', handleLookup);
+  input.addEventListener('keydown', e => { if(e.key === 'Enter') handleLookup(); });
+
+  loadData();
+</script>
+</body>
+</html>
